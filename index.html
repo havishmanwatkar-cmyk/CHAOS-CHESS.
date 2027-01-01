@@ -1,0 +1,173 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CHAOS CHESS</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/1.4.0/chess.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:20px 12px;
+  background:#142017;color:white;
+  font-family:Arial,sans-serif;text-align:center
+}
+h1{letter-spacing:2px}
+#status{margin:15px;font-weight:bold}
+#board{
+  display:grid;grid-template-columns:repeat(8,1fr);
+  width:min(94vw,480px);margin:auto;
+  border:5px solid #304b32
+}
+.square{
+  aspect-ratio:1;border:0;padding:0;
+  display:grid;place-items:center;
+  position:relative;cursor:pointer
+}
+.light{background:#eeeed2}
+.dark{background:#769656}
+.piece{font-size:clamp(27px,9vw,52px);line-height:1}
+.white{color:#fff;text-shadow:0 1px 2px #222}
+.black{color:#171717}
+.selected{outline:4px solid #f5d742;outline-offset:-4px}
+.target:after{
+  content:"";position:absolute;width:23%;height:23%;
+  border-radius:50%;background:#183d2380
+}
+.capture:after{
+  content:"";position:absolute;inset:5%;
+  border:5px solid #183d2380;border-radius:50%
+}
+.controls{display:flex;gap:10px;justify-content:center;margin:16px}
+button.action{
+  background:#2d5034;color:white;border:1px solid #769656;
+  padding:12px 20px;border-radius:10px;font-weight:bold
+}
+#hint{font-size:13px;color:#cbd8c6;margin:12px}
+</style>
+</head>
+<body>
+
+<h1>♟ CHAOS CHESS</h1>
+<div id="status">White to move</div>
+
+<div id="board"></div>
+
+<div class="controls">
+<button class="action" onclick="undo()">↶ Undo</button>
+<button class="action" onclick="restart()">⟳ Restart</button>
+</div>
+
+<div id="hint">Select a piece, then select a highlighted square.</div>
+
+<script>
+const game = new Chess();
+const board = document.getElementById("board");
+const status = document.getElementById("status");
+const hint = document.getElementById("hint");
+
+let selected = null;
+
+const pieces = {
+  wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",
+  bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟︎"
+};
+
+const files = "abcdefgh";
+
+function render(){
+  board.innerHTML = "";
+
+  const moves = selected
+    ? game.moves({square:selected,verbose:true})
+    : [];
+
+  const targets = new Set(moves.map(m=>m.to));
+
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+      const square=files[c]+(8-r);
+      const piece=game.get(square);
+
+      const cell=document.createElement("button");
+      cell.className="square "+((r+c)%2?"dark":"light");
+
+      if(square===selected) cell.classList.add("selected");
+
+      if(targets.has(square)){
+        cell.classList.add(piece?"capture":"target");
+      }
+
+      if(piece){
+        const span=document.createElement("span");
+        span.className="piece "+(piece.color==="w"?"white":"black");
+        span.textContent=pieces[piece.color+piece.type];
+        cell.appendChild(span);
+      }
+
+      cell.onclick=()=>tap(square);
+      board.appendChild(cell);
+    }
+  }
+
+  const turn=game.turn()==="w"?"White":"Black";
+
+  if(game.isCheckmate()){
+    status.textContent="CHECKMATE! "+(turn==="White"?"Black":"White")+" wins!";
+  }else if(game.isDraw()){
+    status.textContent="DRAW!";
+  }else{
+    status.textContent=turn+" to move"+(game.isCheck()?" — CHECK!":"");
+  }
+}
+
+function tap(square){
+  if(selected){
+    const move=game.moves({square:selected,verbose:true})
+      .find(m=>m.to===square);
+
+    if(move){
+      game.move({
+        from:selected,
+        to:square,
+        promotion:"q"
+      });
+      selected=null;
+      hint.textContent="Move played!";
+      render();
+      return;
+    }
+  }
+
+  const piece=game.get(square);
+
+  if(piece&&piece.color===game.turn()){
+    selected=square;
+    hint.textContent="Choose a highlighted destination.";
+  }else{
+    selected=null;
+    hint.textContent="Select one of your pieces.";
+  }
+
+  render();
+}
+
+function undo(){
+  game.undo();
+  selected=null;
+  hint.textContent="Last move undone.";
+  render();
+}
+
+function restart(){
+  game.reset();
+  selected=null;
+  hint.textContent="Fresh board. White to move!";
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
