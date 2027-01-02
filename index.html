@@ -5,406 +5,403 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CHAOS CHESS</title>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
-  padding: 20px 12px;
-  background: #142017;
-  color: white;
+  padding: 15px;
+  background: #10251d;
+  color: #f5f0df;
   font-family: Arial, sans-serif;
   text-align: center;
 }
 
-h1 {
-  letter-spacing: 2px;
-}
-
-#status {
-  margin: 15px;
-  font-weight: bold;
-}
+h1 { color: #e6c878; margin-bottom: 5px; }
+.subtitle { color: #a8b9a7; margin-bottom: 18px; }
 
 #board {
+  width: min(92vw, 480px);
+  aspect-ratio: 1;
+  margin: 15px auto;
   display: grid;
   grid-template-columns: repeat(8, 1fr);
-  width: min(94vw, 480px);
-  margin: auto;
-  border: 5px solid #304b32;
+  border: 5px solid #d6bd7a;
+  border-radius: 5px;
+  overflow: hidden;
 }
 
 .square {
-  aspect-ratio: 1;
-  border: 0;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(25px, 9vw, 48px);
   cursor: pointer;
+  position: relative;
+  user-select: none;
 }
 
-.light {
-  background: #eeeed2;
-}
+.light { background: #eee5ce; color: #171717; }
+.dark { background: #63866b; color: #171717; }
 
-.dark {
-  background: #769656;
-}
+.selected { background: #e5c34d !important; }
 
-.piece {
-  font-size: clamp(27px, 9vw, 52px);
-  line-height: 1;
-}
-
-.white {
-  color: #fff;
-  text-shadow: 0 1px 2px #222;
-}
-
-.black {
-  color: #171717;
-}
-
-.selected {
-  outline: 4px solid #f5d742;
-  outline-offset: -4px;
-}
-
-.target:after {
+.legal::after {
   content: "";
-  position: absolute;
   width: 23%;
   height: 23%;
   border-radius: 50%;
-  background: #183d2380;
+  background: #263c2b88;
+  position: absolute;
 }
 
-.capture:after {
+.capture::after {
   content: "";
   position: absolute;
-  inset: 5%;
-  border: 5px solid #183d2380;
+  width: 80%;
+  height: 80%;
+  border: 5px solid #d34e43aa;
   border-radius: 50%;
 }
 
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: center;
-  margin: 16px;
-}
+.in-check { background: #d94b4b !important; }
 
-button.action {
-  background: #2d5034;
-  color: white;
-  border: 1px solid #769656;
-  padding: 12px 16px;
-  border-radius: 10px;
+button, select {
+  background: #d8bd76;
+  color: #17251b;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 5px;
   font-weight: bold;
   cursor: pointer;
 }
 
-button.action:active {
-  transform: scale(.96);
+button:active { transform: scale(.96); }
+
+.panel {
+  max-width: 480px;
+  margin: 12px auto;
+  padding: 12px;
+  background: #1c382b;
+  border: 1px solid #49664d;
+  border-radius: 10px;
 }
 
-#levyButton.active {
-  background: #a17a18;
-  border-color: #ffe680;
-  color: #fff6c4;
+#status { font-weight: bold; color: #f0d68b; }
+#history {
+  max-height: 140px;
+  overflow-y: auto;
+  text-align: left;
+  font-family: monospace;
+  line-height: 1.8;
 }
 
-#hint {
-  font-size: 13px;
-  color: #cbd8c6;
-  margin: 12px;
-}
-
-#levyPopup {
-  display: block;
-  margin: 18px auto;
-  padding: 18px;
-  width: min(94vw, 460px);
-  border: 2px solid #e5c44b;
-  border-radius: 14px;
-  background: #263b29;
-  color: #ffe680;
-  font-size: clamp(18px, 5vw, 25px);
-  font-weight: 900;
-  box-shadow: 0 0 25px #e5c44b44;
-  animation: levyPop .25s ease-out;
-}
-
-#levyPopup[hidden] {
-  display: none;
-}
-
-@keyframes levyPop {
-  from {
-    transform: scale(.75);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
+.captured { font-size: 23px; min-height: 30px; }
+#promotionBox { display: none; }
 </style>
 </head>
 
 <body>
 
-<h1>♟ CHAOS CHESS</h1>
+<h1>♟ CHAOS CHESS ♟</h1>
+<div class="subtitle">Think carefully. One move can change everything.</div>
 
 <div id="status">White to move</div>
-
 <div id="board"></div>
 
-<div class="controls">
-  <button class="action" onclick="undo()">↶ Undo</button>
-  <button class="action" onclick="restart()">⟳ Restart</button>
-  <button class="action" id="levyButton" onclick="toggleLevyMode()">
-    🎙️ Levy Mode: OFF
-  </button>
+<div class="panel">
+  <div><b>White captured:</b></div>
+  <div id="whiteCaptured" class="captured"></div>
+  <div><b>Black captured:</b></div>
+  <div id="blackCaptured" class="captured"></div>
 </div>
 
-<div id="levyPopup" hidden></div>
+<div class="panel">
+  <button onclick="undoMove()">↩ Undo</button>
+  <button onclick="restartGame()">↻ Restart</button>
+  <button onclick="flipBoard()">⇅ Flip Board</button>
+  <button onclick="toggleLevy()">🎙 Levy Mode: <span id="levyState">ON</span></button>
+</div>
 
-<div id="hint">
-  Select a piece, then select a highlighted square.
+<div class="panel" id="promotionBox">
+  <b>Choose promotion:</b><br>
+  <select id="promotionChoice">
+    <option value="q">Queen</option>
+    <option value="r">Rook</option>
+    <option value="b">Bishop</option>
+    <option value="n">Knight</option>
+  </select>
+  <button onclick="finishPromotion()">Confirm</button>
+  <button onclick="cancelPromotion()">Cancel</button>
+</div>
+
+<div class="panel">
+  <b>Move History</b>
+  <div id="history">No moves yet.</div>
 </div>
 
 <script>
 const game = new Chess();
 
-const board = document.getElementById("board");
-const status = document.getElementById("status");
-const hint = document.getElementById("hint");
+const boardElement = document.getElementById("board");
+const statusElement = document.getElementById("status");
+const historyElement = document.getElementById("history");
 
-let selected = null;
-let levyMode = false;
-let levyTimer = null;
-
-const levyLines = [
-  "BRILLIANT MOVE!!! 💎",
-  "WHAT A MOVE!!!",
-  "THE ROOOOOOK!!!",
-  "ABSOLUTE CHESS GENIUS!",
-  "+1000 ELO!!!",
-  "WAIT... WHAT JUST HAPPENED?!",
-  "THE QUEEN SACRIFICE?!",
-  "THIS IS INSANE CHESS!",
-  "CHAT, IS THIS REAL?!",
-  "WHAT ARE WE WITNESSING?!",
-  "THE CALCULATION!!!",
-  "HE SACRIFICED... THE ROOOOOOK!"
-];
-
-const pieces = {
-  wk: "♔", wq: "♕", wr: "♖",
-  wb: "♗", wn: "♘", wp: "♙",
-  bk: "♚", bq: "♛", br: "♜",
-  bb: "♝", bn: "♞", bp: "♟︎"
+const symbols = {
+  w: { k:"♔", q:"♕", r:"♖", b:"♗", n:"♘", p:"♙" },
+  b: { k:"♚", q:"♛", r:"♜", b:"♝", n:"♞", p:"♟" }
 };
 
-const files = "abcdefgh";
+let selected = null;
+let legalMoves = [];
+let flipped = false;
+let levyOn = true;
+let pendingPromotion = null;
 
-function render() {
-  board.innerHTML = "";
+let whiteCaptured = [];
+let blackCaptured = [];
 
-  const moves = selected
-    ? game.moves({ square: selected, verbose: true })
-    : [];
+function renderBoard() {
+  boardElement.innerHTML = "";
 
-  const targets = new Set(moves.map(m => m.to));
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const file = flipped ? 7-col : col;
+      const rank = flipped ? row : 7-row;
+      const squareName = "abcdefgh"[file] + (rank+1);
 
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
-      const square = files[c] + (8 - r);
-      const piece = game.get(square);
+      const square = document.createElement("div");
+      square.className = "square " +
+        ((file + rank) % 2 ? "dark" : "light");
 
-      const cell = document.createElement("button");
+      square.dataset.square = squareName;
 
-      cell.className =
-        "square " + ((r + c) % 2 ? "dark" : "light");
-
-      if (square === selected) {
-        cell.classList.add("selected");
-      }
-
-      if (targets.has(square)) {
-        cell.classList.add(piece ? "capture" : "target");
-      }
+      const piece = game.get(squareName);
 
       if (piece) {
-        const span = document.createElement("span");
-
-        span.className =
-          "piece " + (piece.color === "w" ? "white" : "black");
-
-        span.textContent = pieces[piece.color + piece.type];
-
-        cell.appendChild(span);
+        square.textContent = symbols[piece.color][piece.type];
       }
 
-      cell.onclick = () => tap(square);
+      if (selected === squareName) {
+        square.classList.add("selected");
+      }
 
-      board.appendChild(cell);
+      const move = legalMoves.find(m => m.to === squareName);
+
+      if (move) {
+        square.classList.add(move.captured ? "capture" : "legal");
+      }
+
+      if (piece && piece.type === "k" &&
+          piece.color === game.turn() && game.inCheck()) {
+        square.classList.add("in-check");
+      }
+
+      square.addEventListener("click", () => handleSquare(squareName));
+      boardElement.appendChild(square);
     }
   }
 
-  const turn = game.turn() === "w" ? "White" : "Black";
-
-  if (game.isCheckmate()) {
-    status.textContent =
-      "CHECKMATE! " +
-      (turn === "White" ? "Black" : "White") +
-      " wins!";
-  } else if (game.isDraw()) {
-    status.textContent = "DRAW!";
-  } else {
-    status.textContent =
-      turn + " to move" +
-      (game.isCheck() ? " — CHECK!" : "");
-  }
+  updateStatus();
 }
 
-function tap(square) {
+function handleSquare(square) {
+  if (pendingPromotion) return;
+
+  const piece = game.get(square);
+
   if (selected) {
-    const move = game.moves({
-      square: selected,
-      verbose: true
-    }).find(m => m.to === square);
+    const move = legalMoves.find(m => m.to === square);
 
     if (move) {
-      const playedMove = game.move({
-        from: selected,
-        to: square,
-        promotion: "q"
-      });
+      if (move.flags.includes("p")) {
+        pendingPromotion = { from: selected, to: square };
+        document.getElementById("promotionBox").style.display = "block";
+        return;
+      }
 
-      selected = null;
-
-      hint.textContent = "Move played!";
-
-      showLevyCommentary(playedMove);
-
-      render();
+      makeMove(selected, square);
       return;
     }
   }
 
-  const piece = game.get(square);
-
   if (piece && piece.color === game.turn()) {
     selected = square;
-    hint.textContent = "Choose a highlighted destination.";
+    legalMoves = game.moves({ square, verbose: true });
   } else {
     selected = null;
-    hint.textContent = "Select one of your pieces.";
+    legalMoves = [];
   }
 
-  render();
+  renderBoard();
 }
 
-function toggleLevyMode() {
-  levyMode = !levyMode;
+function makeMove(from, to, promotion) {
+  const move = game.move({
+    from: from,
+    to: to,
+    promotion: promotion || "q"
+  });
 
-  const button = document.getElementById("levyButton");
+  if (move) {
+    if (move.captured) {
+      const capturedSymbol = symbols[move.color === "w" ? "b" : "w"][move.captured];
 
-  button.textContent = levyMode
-    ? "🎙️ Levy Mode: ON"
-    : "🎙️ Levy Mode: OFF";
+      if (move.color === "w") {
+        whiteCaptured.push(capturedSymbol);
+      } else {
+        blackCaptured.push(capturedSymbol);
+      }
+    }
 
-  button.classList.toggle("active", levyMode);
-
-  hint.textContent = levyMode
-    ? "Levy Mode activated. Prepare for chaos!"
-    : "Levy Mode deactivated.";
-
-  if (!levyMode) {
-    hideLevyCommentary();
-  } else {
-    showPopup("LEVY MODE ACTIVATED!!! 🎙️");
+    if (levyOn) commentary(move);
   }
-}
-
-function showPopup(message) {
-  const popup = document.getElementById("levyPopup");
-
-  clearTimeout(levyTimer);
-
-  popup.hidden = false;
-  popup.textContent = message;
-
-  levyTimer = setTimeout(() => {
-    popup.hidden = true;
-  }, 2800);
-}
-
-function hideLevyCommentary() {
-  clearTimeout(levyTimer);
-
-  const popup = document.getElementById("levyPopup");
-  popup.hidden = true;
-}
-
-function showLevyCommentary(move) {
-  if (!levyMode) return;
-
-  let message;
-
-  if (game.isCheckmate()) {
-    message = "CHECKMATE!!! ABSOLUTE DOMINATION!";
-  } else if (move.san.includes("#")) {
-    message = "CHECKMATE!!! WHAT A FINISH!";
-  } else if (move.san.includes("+")) {
-    message = "CHECK!!! THE KING IS UNDER PRESSURE!";
-  } else if (move.flags.includes("k") || move.flags.includes("q")) {
-    message = "CASTLING! KING SAFETY!";
-  } else if (move.promotion) {
-    message = "PROMOTION!!! WHAT A TRANSFORMATION!";
-  } else if (move.captured) {
-    message = "TAKES IT!!! WHAT A CAPTURE!";
-  } else {
-    message = levyLines[
-      Math.floor(Math.random() * levyLines.length)
-    ];
-  }
-
-  showPopup(message);
-}
-
-function undo() {
-  game.undo();
 
   selected = null;
-  hideLevyCommentary();
-
-  hint.textContent = "Last move undone.";
-
-  render();
+  legalMoves = [];
+  updateCaptured();
+  renderHistory();
+  renderBoard();
 }
 
-function restart() {
+function finishPromotion() {
+  if (!pendingPromotion) return;
+
+  const choice = document.getElementById("promotionChoice").value;
+  const move = pendingPromotion;
+
+  pendingPromotion = null;
+  document.getElementById("promotionBox").style.display = "none";
+
+  makeMove(move.from, move.to, choice);
+}
+
+function cancelPromotion() {
+  pendingPromotion = null;
+  document.getElementById("promotionBox").style.display = "none";
+  renderBoard();
+}
+
+function undoMove() {
+  const move = game.undo();
+
+  if (!move) return;
+
+  if (move.captured) {
+    if (move.color === "w") whiteCaptured.pop();
+    else blackCaptured.pop();
+  }
+
+  selected = null;
+  legalMoves = [];
+  updateCaptured();
+  renderHistory();
+  renderBoard();
+}
+
+function restartGame() {
   game.reset();
-
   selected = null;
-  hideLevyCommentary();
+  legalMoves = [];
+  whiteCaptured = [];
+  blackCaptured = [];
+  pendingPromotion = null;
 
-  hint.textContent = "Fresh board. White to move!";
+  document.getElementById("promotionBox").style.display = "none";
 
-  render();
+  updateCaptured();
+  renderHistory();
+  renderBoard();
 }
 
-render();
+function flipBoard() {
+  flipped = !flipped;
+  renderBoard();
+}
+
+function toggleLevy() {
+  levyOn = !levyOn;
+  document.getElementById("levyState").textContent = levyOn ? "ON" : "OFF";
+}
+
+function updateCaptured() {
+  document.getElementById("whiteCaptured").textContent = whiteCaptured.join(" ");
+  document.getElementById("blackCaptured").textContent = blackCaptured.join(" ");
+}
+
+function renderHistory() {
+  const history = game.history();
+
+  if (!history.length) {
+    historyElement.textContent = "No moves yet.";
+    return;
+  }
+
+  historyElement.innerHTML = "";
+
+  for (let i = 0; i < history.length; i += 2) {
+    const row = document.createElement("div");
+    row.textContent = (Math.floor(i/2)+1) + ". " + history[i] +
+      (history[i+1] ? "   " + history[i+1] : "");
+    historyElement.appendChild(row);
+  }
+
+  historyElement.scrollTop = historyElement.scrollHeight;
+}
+
+function updateStatus() {
+  let status = game.turn() === "w" ? "White to move" : "Black to move";
+
+  if (game.inCheckmate()) {
+    status = "CHECKMATE! " +
+      (game.turn() === "w" ? "Black" : "White") + " wins!";
+  } else if (game.inDraw()) {
+    status = "DRAW!";
+  } else if (game.inCheck()) {
+    status += " — CHECK!";
+  }
+
+  statusElement.textContent = status;
+}
+
+function commentary(move) {
+  const lines = [
+    "Interesting move. Very interesting.",
+    "That's a serious position!",
+    "The tension is building!",
+    "Okay, now we're cooking.",
+    "A move worth calculating!",
+    "The position is getting spicy.",
+    "What is the plan here?",
+    "That's a bold decision!"
+  ];
+
+  if (move.captured) {
+    lines.push("TAKE TAKE! A capture!");
+    lines.push("The pieces are coming off!");
+  }
+
+  if (move.flags.includes("k") || move.flags.includes("q")) {
+    lines.push("CASTLING! King safety first!");
+  }
+
+  const popup = document.createElement("div");
+  popup.textContent = lines[Math.floor(Math.random() * lines.length)];
+
+  popup.style.cssText =
+    "position:fixed;top:15%;left:50%;transform:translateX(-50%);" +
+    "background:#e6c878;color:#17251b;padding:15px;border-radius:10px;" +
+    "font-weight:bold;z-index:10;max-width:85%;";
+
+  document.body.appendChild(popup);
+  setTimeout(() => popup.remove(), 1600);
+}
+
+renderBoard();
+renderHistory();
 </script>
 
 </body>
